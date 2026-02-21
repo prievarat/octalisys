@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Octalysis Mester - Gamifikációs Játék</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+
+    <style>
+        /* --- DESIGN BRIEF IMPLEMENTÁCIÓ --- */
+        :root {
+            --bg: #FFF7F2;
+            --surface: #FFFFFF;
+            --primary-500: #F4A329;
+            --primary-700: #B45309;
+            --secondary-500: #2BB6B4;
+            --secondary-700: #0F766E;
+            --accent-500: #E8467B;
+            --text-main: #1F2937;
+            --text-muted: #6B7280;
+            --success: #2F9E44;
+            --error: #D92D20;
+        }
+
+        body {
+            background-color: var(--bg);
+            font-family: 'Inter', sans-serif;
+            color: var(--text-main);
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, .brand-font {
+            font-family: 'Nunito', sans-serif;
+        }
+
+        /* Kártya stílusok */
+        .card-vibe {
+            background: var(--surface);
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            border: 1px solid #E6E9EF;
+            transition: all 0.2s ease;
+        }
+
+        /* Gomb stílusok */
+        .btn-primary {
+            background-color: var(--primary-500);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 9999px;
+            font-weight: 700;
+            transition: transform 0.1s, background-color 0.2s;
+            box-shadow: 0 4px 0 var(--primary-700);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn-primary:active {
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+        .btn-primary:hover {
+            background-color: #e08e12;
+        }
+
+        .btn-secondary {
+            background-color: var(--secondary-500);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 9999px;
+            font-weight: 600;
+            box-shadow: 0 4px 0 var(--secondary-700);
+        }
+        .btn-secondary:active {
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+
+        /* Zónák és Tooltipek */
+        .drop-zone {
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        .drop-zone:hover {
+            border-color: var(--secondary-500);
+            transform: translateY(-2px);
+            z-index: 20; 
+        }
+
+        /* Tooltip logika */
+        .tooltip-container:hover .custom-tooltip {
+            visibility: visible;
+            opacity: 1;
+            transform: translate(-50%, -10px);
+        }
+        .custom-tooltip {
+            visibility: hidden;
+            opacity: 0;
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translate(-50%, 0);
+            background-color: #1F2937;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            width: 200px;
+            text-align: center;
+            z-index: 50;
+            transition: all 0.2s ease;
+            pointer-events: none;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        .custom-tooltip::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -5px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: #1F2937 transparent transparent transparent;
+        }
+
+        /* Animációk */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.8); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        .animate-pop {
+            animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Scrollbar custom */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4">
+
+    <div id="app" class="w-full max-w-6xl relative pb-20">
+        </div>
+
+    <script>
+        // --- ADATBÁZIS ---
+        const OCTALYSIS_DATA = [
+            // CD1: Epikus Jelentés
+            { id: 101, text: "(személyes) narratíva", core: 1, hat: "white", desc: "A keret, ami értelmet ad a cselekvéseidnek; te vagy a hős a saját történetedben." },
+            { id: 102, text: "segíteni másokon", core: 1, hat: "white", desc: "Önzetlen cselekedet, ami miatt úgy érzed, hozzájárulsz a közösséghez." },
+            
+            // CD2: Fejlődés & Teljesítmény
+            { id: 201, text: "pontok", core: 2, hat: "white", desc: "A legegyszerűbb visszajelzés arról, hogy haladsz és cselekedtél." },
+            { id: 202, text: "jelvények", core: 2, hat: "white", desc: "Vizuális elismerése egy meghatározott mérföldkő elérésének." },
+            { id: 203, text: "trófeák", core: 2, hat: "white", desc: "Nagyobb teljesítményekért járó, ritkább elismerés a gyűjteményedbe." },
+            { id: 204, text: "leaderboard - optimizmus", core: 2, hat: "white", desc: "Ranglista, ami motivál, hogy lásd, hol tartasz másokhoz képest." },
+            { id: 205, text: "progress bar", core: 2, hat: "white", desc: "Vizuális sáv, ami mutatja, milyen közel vagy a célhoz." },
+            { id: 206, text: "kihívás teljesítése", core: 2, hat: "white", desc: "Egy nehéz feladat leküzdése, ami a 'képes vagyok rá' érzését adja." },
+            { id: 207, text: "kinevezések, előléptetések", core: 2, hat: "white", desc: "Státuszbeli szintlépés a teljesítményed elismeréseként." },
+            { id: 208, text: "monitorozás", core: 2, hat: "white", desc: "A fejlődésed folyamatos nyomon követése adatokkal." },
+            { id: 209, text: "tanulási görbe", core: 2, hat: "white", desc: "Az út, amin a kezdőből mesterré válsz a gyakorlás által." },
+            { id: 210, text: "egyirányú státusz", core: 2, hat: "white", desc: "Csak felfelé vezet az út: a hibák nem csökkentik az elért szintedet." },
+
+            // CD3: Kreativitás
+            { id: 301, text: "felépíti az alapoktól", core: 3, hat: "white", desc: "Az alkotás öröme, amikor saját stratégiát alkothatsz a semmiből." },
+            { id: 302, text: "saját döntésem", core: 3, hat: "white", desc: "Autonómia: a szabadság, hogy te válaszd meg a saját utadat." },
+            { id: 303, text: "a részvételt folyamatosan értékeljük", core: 3, hat: "white", desc: "Azonnali visszajelzés a tetteidre, hogy rögtön korrigálhass." },
+
+            // CD4: Tulajdon (White hat)
+            { id: 401, text: "megérdemelt jutalom", core: 4, hat: "white", desc: "Valami, amiért megdolgoztál, ezért sokkal értékesebbnek érzed." },
+            { id: 402, text: "védelem (megszerzett pontok)", core: 4, hat: "white", desc: "A már megszerzett javaid megőrzése és biztonsága." },
+            { id: 403, text: "büszkeség", core: 4, hat: "white", desc: "Az elvégzett munka és az elért eredmények felett érzett öröm." },
+
+            // CD5: Társadalmi hatás (White hat)
+            { id: 501, text: "menőség", core: 5, hat: "white", desc: "Társadalmi elismerés, amikor mások felnéznek rád." },
+            { id: 502, text: "csoportos kihívások", core: 5, hat: "white", desc: "Közös cél, amiért a csapattal együtt kell dolgoznotok." },
+            { id: 503, text: "együttműködés, nem verseny", core: 5, hat: "white", desc: "A kooperáció és a bajtársiasság közösségépítő ereje." },
+            { id: 504, text: "mentorálás", core: 5, hat: "white", desc: "Tudás átadása másoknak, ami növeli a saját elköteleződésedet is." },
+            { id: 505, text: "relatív eredmények", core: 5, hat: "white", desc: "Amikor a teljesítményedet a többiekéhez viszonyítva értékeled." },
+            { id: 506, text: "másokhoz képest a fejlődésem", core: 5, hat: "white", desc: "Társadalmi összehasonlítás, mint motivációs erő." },
+
+            // CD6: Hiány (Black hat)
+            { id: 601, text: "csak négy 5-ös lehet", core: 6, hat: "black", desc: "A mesterséges limit (ritkaság) növeli a megszerzés vágyát." },
+            { id: 602, text: "elérhetetlen cél", core: 6, hat: "black", desc: "Ami éppen a határaidon túl van, azt még jobban akarod." },
+            { id: 603, text: "visszaszámláló", core: 6, hat: "black", desc: "Az időnyomás sürgősségérzetet kelt és cselekvésre kényszerít." },
+
+            // CD7: Kiszámíthatatlanság (Black hat)
+            { id: 701, text: "easter egg-ek", core: 7, hat: "black", desc: "Rejtett meglepetések, amik a felfedezés örömét adják." },
+            { id: 702, text: "random pontok, ajándékok", core: 7, hat: "black", desc: "A kiszámíthatatlan jutalom izgalmasabb az agynak, mint a fix." },
+            { id: 703, text: "váratlan mini-kihívások", core: 7, hat: "black", desc: "Spontán események, amik megtörik a monotóniát." },
+
+            // CD8: Veszteség (Black hat)
+            { id: 801, text: "ha abbahagyod, elveszik", core: 8, hat: "black", desc: "Félelem, hogy kárba vész az eddig befektetett időd." },
+            { id: 802, text: "ha nem lép, elveszíti", core: 8, hat: "black", desc: "Kényszerítő erő a negatív következmény elkerülése érdekében." },
+            { id: 803, text: "FOMO", core: 8, hat: "black", desc: "Fear Of Missing Out: a félelem, hogy kimaradsz valami jóból." },
+            { id: 804, text: "'ha már eddig eljutottam'", core: 8, hat: "black", desc: "Nehéz kiszállni, ha már ennyi energiát beletettél." },
+            { id: 805, text: "'tukmálás'", core: 8, hat: "black", desc: "Nyomásgyakorlás, amit el akarsz kerülni, vagy ami cselekvésre kényszerít." },
+            { id: 806, text: "kétirányú státusz", core: 8, hat: "black", desc: "A hibák 'büntetéssel', azaz státuszvesztéssel járnak." }
+        ];
+
+        const CORE_DRIVES = [
+            { id: 1, name: "1. Epikus Jelentés", desc: "Valami nálad nagyobb szolgálata; a hit, hogy kiválasztott vagy.", color: "bg-purple-100 border-purple-300 text-purple-800" },
+            { id: 2, name: "2. Fejlődés", desc: "A belső hajtóerő a haladásra, képességek fejlesztésére és akadályok leküzdésére.", color: "bg-blue-100 border-blue-300 text-blue-800" },
+            { id: 3, name: "3. Kreativitás", desc: "Az alkotás vágya, a stratégiák kipróbálása és a visszajelzés iránti igény.", color: "bg-teal-100 border-teal-300 text-teal-800" },
+            { id: 4, name: "4. Tulajdon", desc: "A vágy, hogy birtokoljunk dolgokat, és javítsuk, védjük azt, ami a miénk.", color: "bg-green-100 border-green-300 text-green-800" },
+            { id: 5, name: "5. Társadalmi Hatás", desc: "Minden társas elem: mentorálás, elfogadás, versengés, irigység.", color: "bg-orange-100 border-orange-300 text-orange-800" },
+            { id: 6, name: "6. Hiány", desc: "Ami ritka, exkluzív vagy azonnal nem elérhető, azt sokkal jobban akarjuk.", color: "bg-red-100 border-red-300 text-red-800" },
+            { id: 7, name: "7. Kíváncsiság", desc: "A vágy, hogy megtudjuk, mi történik ezután. A véletlen és a rejtély varázsa.", color: "bg-yellow-100 border-yellow-300 text-yellow-800" },
+            { id: 8, name: "8. Elkerülés", desc: "Félelem a veszteségtől, a negatív eseményektől vagy a státusz elvesztésétől.", color: "bg-gray-200 border-gray-400 text-gray-800" },
+        ];
+
+        // --- GAME STATE ---
+        let appState = {
+            screen: 'start', // start, game1, game2, result1, result2
+            queue: [],
+            currentItem: null,
+            completedItemsGame1: [],
+            placedItemsGame2: [], // { item: obj, zone: 'white'/'black', isCorrect: bool }
+        };
+
+        // --- INITIALIZATION ---
+        function init() {
+            render();
+            lucide.createIcons();
+        }
+
+        // --- LOGIC FUNCTIONS ---
+        function startGame(mode) {
+            // LINEAR ORDER: Megfordítjuk a tömböt, mert .pop()-al szedjük ki a végéről.
+            // Így az elejétől a végéig fogunk haladni az eredeti lista szerint.
+            appState.queue = [...OCTALYSIS_DATA].reverse(); 
+            
+            appState.completedItemsGame1 = [];
+            appState.placedItemsGame2 = [];
+
+            if(mode === 1) {
+                appState.screen = 'game1';
+                pickNextItem();
+            } else if (mode === 2) {
+                appState.screen = 'game2';
+                pickNextItem();
+            }
+            render();
+        }
+
+        function pickNextItem() {
+            if (appState.queue.length > 0) {
+                appState.currentItem = appState.queue.pop();
+            } else {
+                appState.currentItem = null;
+                // Vége a játéknak
+                if(appState.screen === 'game1') appState.screen = 'result1';
+                if(appState.screen === 'game2') appState.screen = 'result2';
+            }
+        }
+
+        function handleZoneClick(zoneId, zoneType) {
+            if (!appState.currentItem) return;
+
+            if (appState.screen === 'game1') {
+                // Game 1: Immediate Feedback
+                if (appState.currentItem.core === zoneId) {
+                    showFeedback(true, "Helyes! Ez a " + CORE_DRIVES.find(d=>d.id===zoneId).name + " része.");
+                    appState.completedItemsGame1.push(appState.currentItem);
+                    pickNextItem();
+                } else {
+                    showFeedback(false, "Nem egészen. Próbáld máshova!");
+                }
+            } else if (appState.screen === 'game2') {
+                // Game 2 logic
+                const isItemBlackHat = appState.currentItem.hat === 'black';
+                const placedInBlack = zoneType === 'black';
+                
+                // Logic: Correct if (BlackItem & BlackZone) OR (WhiteItem & WhiteZone)
+                const correct = (isItemBlackHat && placedInBlack) || (!isItemBlackHat && !placedInBlack);
+
+                appState.placedItemsGame2.push({
+                    item: appState.currentItem,
+                    placedZone: zoneType,
+                    isCorrect: correct
+                });
+                pickNextItem();
+            }
+            render();
+        }
+
+        function showFeedback(isSuccess, msg) {
+            const el = document.getElementById('feedback-modal');
+            const txt = document.getElementById('feedback-text');
+            el.className = `fixed top-10 left-1/2 transform -translate-x-1/2 px-6 py-3 rounded-full shadow-lg text-white font-bold z-50 animate-pop ${isSuccess ? 'bg-green-500' : 'bg-red-500'}`;
+            txt.innerText = msg;
+            el.style.display = 'block';
+            setTimeout(() => {
+                el.style.display = 'none';
+            }, 1500);
+        }
+
+        function finishGame() {
+            if(appState.screen === 'game1') appState.screen = 'result1';
+            if(appState.screen === 'game2') appState.screen = 'result2';
+            render();
+        }
+
+        // --- RENDER FUNCTIONS ---
+        function render() {
+            const app = document.getElementById('app');
+            app.innerHTML = ''; 
+
+            // Header
+            const header = document.createElement('header');
+            header.className = "w-full flex justify-between items-center mb-6 mt-4 px-4";
+            header.innerHTML = `
+                <div class="flex items-center gap-2 text-[#F4A329]">
+                    <i data-lucide="hexagon" class="w-8 h-8 fill-current"></i>
+                    <span class="text-xl font-bold brand-font text-gray-800">Octalysis<span class="text-[#2BB6B4]">EDU</span></span>
+                </div>
+                ${appState.screen !== 'start' ? `<button onclick="location.reload()" class="text-sm text-gray-500 hover:text-red-500 font-semibold flex items-center gap-1"><i data-lucide="home" class="w-4 h-4"></i> Főmenü</button>` : ''}
+            `;
+            app.appendChild(header);
+
+            if (appState.screen === 'start') renderStart(app);
+            else if (appState.screen === 'game1') renderGame1(app);
+            else if (appState.screen === 'game2') renderGame2(app);
+            else if (appState.screen === 'result1') renderResultGame1(app);
+            else if (appState.screen === 'result2') renderResultGame2(app);
+
+            // Modal container
+            const modal = document.createElement('div');
+            modal.id = 'feedback-modal';
+            modal.style.display = 'none';
+            modal.innerHTML = '<span id="feedback-text"></span>';
+            document.body.appendChild(modal);
+
+            lucide.createIcons();
+        }
+
+        function renderStart(container) {
+            container.innerHTML += `
+                <div class="card-vibe p-8 text-center max-w-2xl mx-auto mt-6">
+                    <h1 class="text-3xl font-bold mb-4 text-[#B45309]">Gamifikációs Tervező</h1>
+                    <p class="text-gray-600 mb-8 text-lg">Tanuljuk meg az Octalysis keretrendszert két egyszerű gyakorlattal.</p>
+                    
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div class="border-2 border-[#F9C97A] rounded-2xl p-6 hover:bg-[#FFF7F2] transition cursor-pointer group" onclick="startGame(1)">
+                            <div class="bg-orange-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-[#F4A329] group-hover:scale-110 transition">
+                                <i data-lucide="layout-grid" class="w-8 h-8"></i>
+                            </div>
+                            <h3 class="text-xl font-bold mb-2">1. Az Oktogon Építése</h3>
+                            <p class="text-sm text-gray-500">Párosítsd az elemeket a 8 fő hajtóerőhöz. Azonnali visszajelzést kapsz.</p>
+                            <button class="mt-4 btn-primary w-full justify-center">Indítás</button>
+                        </div>
+
+                        <div class="border-2 border-gray-200 rounded-2xl p-6 hover:bg-gray-50 transition cursor-pointer group" onclick="startGame(2)">
+                            <div class="bg-gray-200 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-gray-600 group-hover:scale-110 transition">
+                                <i data-lucide="graduation-cap" class="w-8 h-8"></i>
+                            </div>
+                            <h3 class="text-xl font-bold mb-2">2. Kalap-válogató</h3>
+                            <p class="text-sm text-gray-500">Döntsd el: White Hat (Építő) vagy Black Hat (Kártékony)?</p>
+                            <button class="mt-4 btn-secondary w-full justify-center">Indítás</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderGame1(container) {
+            const itemHTML = appState.currentItem ? `
+                <div class="w-full flex flex-col items-center mb-6 sticky top-2 z-30 pointer-events-none">
+                    <div class="card-vibe p-4 px-8 border-2 border-[#2BB6B4] bg-white shadow-xl animate-pop flex flex-col items-center relative pointer-events-auto">
+                        <span class="text-xs font-bold uppercase tracking-wider text-[#2BB6B4] mb-1">Hova tartozik?</span>
+                        <h2 class="text-xl md:text-2xl font-bold text-center">${appState.currentItem.text}</h2>
+                        
+                        <div class="group relative inline-block mt-2">
+                            <span class="text-xs text-gray-400 cursor-help border-b border-dotted border-gray-400">Tipp</span>
+                            <div class="absolute top-full mt-2 left-1/2 transform -translate-x-1/2 w-64 bg-gray-800 text-white text-xs p-3 rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-opacity z-40 pointer-events-none">
+                                ${appState.currentItem.desc}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            ` : '';
+
+            let gridHTML = '<div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 w-full">';
+            CORE_DRIVES.forEach(drive => {
+                gridHTML += `
+                    <div onclick="handleZoneClick(${drive.id}, 'core')" 
+                         class="drop-zone tooltip-container h-32 md:h-40 rounded-xl border-2 border-dashed ${drive.color} flex flex-col items-center justify-center p-2 text-center cursor-pointer relative">
+                        <span class="text-3xl font-bold opacity-20 absolute top-2 right-2 select-none">${drive.id}</span>
+                        <span class="font-bold relative z-10 text-sm md:text-base leading-tight">${drive.name.split('. ')[1]}</span>
+                        
+                        <div class="custom-tooltip">
+                            ${drive.desc}
+                        </div>
+                    </div>
+                `;
+            });
+            gridHTML += '</div>';
+
+            container.innerHTML += `
+                <div class="flex flex-col items-center w-full px-2">
+                    <div class="flex justify-between w-full max-w-4xl mb-2 px-2">
+                         <span class="text-sm text-gray-500 font-bold">Hátra van: ${appState.queue.length}</span>
+                         <button onclick="finishGame()" class="text-sm text-gray-500 underline hover:text-[#B45309]">Befejezés és Eredmények</button>
+                    </div>
+                    ${itemHTML}
+                    ${gridHTML}
+                </div>
+            `;
+        }
+
+        function renderGame2(container) {
+            const itemHTML = appState.currentItem ? `
+                <div class="w-full flex flex-col items-center mb-8 sticky top-4 z-30">
+                    <div class="card-vibe p-6 px-10 border-2 border-[#E8467B] bg-white shadow-xl animate-pop flex flex-col items-center relative group max-w-lg w-full">
+                        <span class="text-xs font-bold uppercase tracking-wider text-[#E8467B] mb-1">Milyen eszköz?</span>
+                        <h2 class="text-2xl font-bold text-center mb-2">${appState.currentItem.text}</h2>
+                        <p class="text-sm text-gray-500 text-center italic">"${appState.currentItem.desc}"</p>
+                    </div>
+                    <div class="flex justify-between w-full max-w-md mt-2 px-4">
+                        <span class="text-sm text-gray-400 font-bold">Hátra van: ${appState.queue.length}</span>
+                        <button onclick="finishGame()" class="text-xs text-[#B45309] underline font-bold">Befejezés és Értékelés most</button>
+                    </div>
+                </div>
+            ` : '';
+
+            container.innerHTML += `
+                <div class="flex flex-col items-center w-full h-full px-4">
+                    ${itemHTML}
+                    
+                    ${appState.currentItem ? `
+                    <div class="flex flex-col md:flex-row gap-6 w-full max-w-4xl h-80">
+                        <div onclick="handleZoneClick(null, 'white')" 
+                             class="flex-1 drop-zone rounded-2xl bg-white border-4 border-green-100 hover:border-green-500 flex flex-col items-center justify-center cursor-pointer transition relative group shadow-sm">
+                            <i data-lucide="smile" class="w-16 h-16 text-green-500 mb-4 transition group-hover:scale-110"></i>
+                            <h3 class="text-xl font-bold text-green-700">Jó / Kívánatos</h3>
+                            <span class="text-sm text-green-600 font-semibold mb-2">(White Hat)</span>
+                            <div class="px-6 text-center text-xs text-gray-500 space-y-1">
+                                <p>✅ Épít, fejleszt</p>
+                                <p>✅ Hosszú távú</p>
+                                <p>✅ Kontroll a játékosnál</p>
+                            </div>
+                        </div>
+
+                        <div onclick="handleZoneClick(null, 'black')" 
+                             class="flex-1 drop-zone rounded-2xl bg-white border-4 border-gray-200 hover:border-gray-800 flex flex-col items-center justify-center cursor-pointer transition relative group shadow-sm">
+                            <i data-lucide="frown" class="w-16 h-16 text-gray-600 mb-4 transition group-hover:scale-110"></i>
+                            <h3 class="text-xl font-bold text-gray-700">Kártékony / Vigyázós</h3>
+                            <span class="text-sm text-gray-500 font-semibold mb-2">(Black Hat)</span>
+                             <div class="px-6 text-center text-xs text-gray-500 space-y-1">
+                                <p>⚠️ Sürget, stresszel</p>
+                                <p>⚠️ Rövid távú</p>
+                                <p>⚠️ Kontroll a rendszernél</p>
+                            </div>
+                        </div>
+                    </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        // --- RESULTS SCREENS ---
+
+        function renderResultGame1(container) {
+            // Group items by Core Drive
+            let grouped = {};
+            CORE_DRIVES.forEach(d => grouped[d.id] = []);
+            appState.completedItemsGame1.forEach(item => {
+                grouped[item.core].push(item);
+            });
+
+            let gridHTML = '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">';
+            CORE_DRIVES.forEach(drive => {
+                const items = grouped[drive.id];
+                if(items.length === 0) return; // Skip empty if wanted, or show empty state
+
+                let listHTML = items.map(i => `<li class="text-sm mb-1 text-gray-700">• ${i.text}</li>`).join('');
+                
+                gridHTML += `
+                    <div class="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
+                        <div class="flex items-center gap-2 mb-3 pb-2 border-b border-gray-100">
+                            <div class="w-6 h-6 rounded-full ${drive.color} flex items-center justify-center text-xs font-bold">${drive.id}</div>
+                            <h3 class="font-bold text-sm text-gray-800">${drive.name.split('. ')[1]}</h3>
+                        </div>
+                        <ul class="pl-2">
+                            ${listHTML}
+                        </ul>
+                    </div>
+                `;
+            });
+            gridHTML += '</div>';
+
+            container.innerHTML += `
+                <div class="max-w-6xl mx-auto px-4">
+                    <div class="text-center mb-8">
+                        <h2 class="text-3xl font-bold text-[#B45309] mb-2">Az Oktogonod</h2>
+                        <p class="text-gray-500">Íme a sikeresen összepárosított játékelemek:</p>
+                    </div>
+                    ${gridHTML}
+                    <div class="text-center mt-12">
+                        <button onclick="location.reload()" class="btn-primary">Új játék</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderResultGame2(container) {
+            // Separate Correct and Incorrect placements
+            const correctPicks = appState.placedItemsGame2.filter(p => p.isCorrect);
+            const mistakes = appState.placedItemsGame2.filter(p => !p.isCorrect);
+
+            const total = appState.placedItemsGame2.length;
+            if(total === 0) { location.reload(); return; }
+
+            const scorePercent = Math.round((correctPicks.length / total) * 100);
+
+            // Helper to render list
+            const renderList = (list, isErrorList) => {
+                if(list.length === 0) return '<p class="text-gray-400 italic text-sm">Nincs elem ebben a kategóriában.</p>';
+                return list.map(p => `
+                    <div class="flex items-start gap-2 mb-2 p-2 rounded-lg ${isErrorList ? 'bg-red-50' : 'bg-green-50'}">
+                        <div class="${isErrorList ? 'text-red-500' : 'text-green-600'} mt-1">
+                            <i data-lucide="${isErrorList ? 'x-circle' : 'check-circle'}" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <div class="font-bold text-sm text-gray-800">${p.item.text}</div>
+                            <div class="text-xs text-gray-500">${p.item.desc}</div>
+                            ${isErrorList ? `
+                                <div class="text-xs font-bold mt-1 text-red-600">
+                                    Te ide tetted: ${p.placedZone === 'white' ? 'Jó (White)' : 'Kártékony (Black)'} 
+                                    <span class="text-gray-400 font-normal">| Helyes: ${p.item.hat === 'white' ? 'Jó (White)' : 'Kártékony (Black)'}</span>
+                                </div>` 
+                            : ''}
+                        </div>
+                    </div>
+                `).join('');
+            };
+
+            container.innerHTML += `
+                <div class="max-w-4xl mx-auto px-4 pb-12">
+                    <div class="text-center mb-8">
+                        <h2 class="text-3xl font-bold text-[#B45309] mb-2">Eredmény</h2>
+                        <div class="inline-block px-4 py-1 rounded-full bg-gray-100 text-gray-600 font-bold mb-4">
+                            Találati arány: ${scorePercent}%
+                        </div>
+                    </div>
+
+                    <div class="grid md:grid-cols-2 gap-8">
+                        <div class="bg-white rounded-xl shadow-sm border border-green-100 overflow-hidden">
+                            <div class="bg-green-100 p-4 border-b border-green-200">
+                                <h3 class="font-bold text-green-800 flex items-center gap-2">
+                                    <i data-lucide="check" class="w-5 h-5"></i> Helyes döntések (${correctPicks.length})
+                                </h3>
+                            </div>
+                            <div class="p-4 max-h-[500px] overflow-y-auto">
+                                ${renderList(correctPicks, false)}
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-xl shadow-sm border border-red-100 overflow-hidden">
+                            <div class="bg-red-100 p-4 border-b border-red-200">
+                                <h3 class="font-bold text-red-800 flex items-center gap-2">
+                                    <i data-lucide="alert-circle" class="w-5 h-5"></i> Tévesztések (${mistakes.length})
+                                </h3>
+                            </div>
+                            <div class="p-4 max-h-[500px] overflow-y-auto">
+                                ${renderList(mistakes, true)}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="text-center mt-8">
+                        <button onclick="location.reload()" class="btn-primary">Új játék</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        init();
+    </script>
+</body>
+</html>
